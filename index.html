@@ -124,15 +124,15 @@
 
         <form id="registroForm">
             <label>Número da Work Order (WO)</label>
-            <input type="text" id="wo" placeholder="Ex: 88990" required>
+            <input type="text" id="wo" placeholder="Digite a ordem de serviço" required>
 
             <label>Matrícula do Colaborador</label>
-            <input type="text" id="matricula" placeholder="Digite sua ID" required>
+            <input type="text" id="matricula" placeholder="Digite sua matricula" required>
 
-            <label>Foto do Serviço (Câmera)</label>
+            <label>Anexar imagem</label>
             <input type="file" id="foto" accept="image/*" capture="camera" required>
 
-            <button type="submit" id="btnEnviar" class="btn-main">ENVIAR REGISTRO</button>
+            <button type="submit" id="btnEnviar" class="btn-main">ENVIAR</button>
         </form>
 
         <div id="status"></div>
@@ -197,8 +197,8 @@
             const btn = document.getElementById('btnEnviar');
 
             btn.disabled = true;
-            status.innerText = "🚀 Comprimindo e enviando...";
-            status.style.color = "#38bdf8"; 
+            status.innerText = "Enviando...";
+            status.style.color = "#38bdf8";
 
             try {
                 let file = document.getElementById('foto').files[0];
@@ -208,7 +208,7 @@
 
                 // Comprimir imagem se for maior que 1MB
                 if (file.size > 1024 * 1024) {
-                    status.innerText = "⚡ Otimizando imagem...";
+                    status.innerText = "Otimizando imagem...";
                     file = await compressImage(file, 1280, 1280, 0.7);
                 }
 
