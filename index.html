@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Registro de Campo v3.1</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #ffffff;
+            color: #000000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .card {
+            background: #dbdbdb;
+            padding: 30px;
+            border-radius: 24px;
+            width: 100%;
+            max-width: 400px;
+            border: 1px solid #989898;
+            box-shadow: 0 20px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        h2 {
+            text-align: center;
+            color: #000000;
+            margin: 0 0 10px 0;
+            font-size: 24px;
+        }
+
+        p.desc {
+            text-align: center;
+            color: #000000;
+            font-size: 14px;
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #000000;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            margin-top: 6px;
+            background: #ffffff;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            color: white;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+
+        input:focus {
+            border-color: #e2e2e2;
+            outline: none;
+        }
+
+        .btn-main {
+            width: 100%;
+            padding: 16px;
+            background: #040404;
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 18px;
+            margin-top: 25px;
+            cursor: pointer;
+        }
+
+        .btn-main:disabled {
+            opacity: 0.5;
+            background: #080808;
+            cursor: not-allowed;
+        }
+
+        .btn-export {
+            width: 100%;
+            padding: 12px;
+            background: transparent;
+            color: #38bdf8;
+            border: 1px solid #38bdf8;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 14px;
+            margin-top: 15px;
+            cursor: pointer;
+        }
+
+        #status {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: 500;
+            min-height: 20px;
+        }
+
+        .divider {
+            height: 1px;
+            background: #334155;
+            margin: 25px 0 10px 0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="card">
+        <h2>Registo de evidencias</h2>
+        <p class="desc">Sistema para backup de evidencias</p>
+
+        <form id="registroForm">
+            <label>Número da Work Order (WO)</label>
+            <input type="text" id="wo" placeholder="Ex: 88990" required>
+
+            <label>Matrícula do Colaborador</label>
+            <input type="text" id="matricula" placeholder="Digite sua ID" required>
+
+            <label>Foto do Serviço (Câmera)</label>
+            <input type="file" id="foto" accept="image/*" capture="camera" required>
+
+            <button type="submit" id="btnEnviar" class="btn-main">ENVIAR REGISTRO</button>
+        </form>
+
+        <div id="status"></div>
+
+        <div class="divider"></div>
+
+        <!-- <button id="btnExportar" class="btn-export">📥 BAIXAR PLANILHA (CSV)</button> -->
+    </div>
+
+    <script>
+        // --- CONFIGURAÇÕES SUPABASE ---
+        const SUPABASE_URL = 'https://gackvwuokitcfvkrgngt.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdhY2t2d3Vva2l0Y2Z2a3Jnbmd0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMzMjg4MTMsImV4cCI6MjA4ODkwNDgxM30.h9ov4bYRfKuwBAmxPfjPDEE1b1xL4s4GuYzcgakRoKc';
+
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        const form = document.getElementById('registroForm');
+        const status = document.getElementById('status');
+
+        // --- LÓGICA DE ENVIO ---
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnEnviar');
+
+            btn.disabled = true;
+            status.innerText = "🚀 Enviando dados...";
+            status.style.color = "#38bdf8"; // Corrigido: usando hex direto
+
+            try {
+                const file = document.getElementById('foto').files[0];
+                const wo = document.getElementById('wo').value.trim();
+                const matricula = document.getElementById('matricula').value.trim();
+                const fileName = `obra_${wo.replace(/\s+/g, '_')}_${Date.now()}.jpg`;
+
+                // 1. Upload da Foto
+                const { data: uploadData, error: uploadError } = await supabaseClient.storage
+                    .from('fotos-servicos')
+                    .upload(fileName, file);
+
+                if (uploadError) throw new Error("Upload Falhou: " + uploadError.message);
+
+                // 2. Link Público
+                const fotoUrl = `${SUPABASE_URL}/storage/v1/object/public/fotos-servicos/${fileName}`;
+
+                // 3. Salvar no Banco
+                const { error: dbError } = await supabaseClient
+                    .from('se_houver_registros')
+                    .insert([{ wo, matricula, foto_url: fotoUrl }]);
+
+                if (dbError) throw new Error("Banco Falhou: " + dbError.message);
+
+                status.innerText = "✅ REGISTRO CONCLUÍDO!";
+                status.style.color = "#4ade80"; // Verde
+                form.reset();
+
+            } catch (err) {
+                console.error(err);
+                status.innerText = "❌ " + err.message;
+                status.style.color = "#f87171"; // Vermelho
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        // --- LÓGICA DE EXPORTAÇÃO ---
+        document.getElementById('btnExportar').onclick = async () => {
+            const btnExp = document.getElementById('btnExportar');
+            btnExp.innerText = "⌛ GERANDO...";
+            btnExp.disabled = true;
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('se_houver_registros')
+                    .select('wo, matricula, foto_url, criado_em')
+                    .order('criado_em', { ascending: false });
+
+                if (error) throw error;
+                if (!data || data.length === 0) { alert("Nenhum dado."); return; }
+
+                const cabecalho = "Work Order;Matricula;Link da Foto;Data do Registro\n";
+                const linhas = data.map(item => {
+                    const dataFormatada = new Date(item.criado_em).toLocaleString('pt-BR');
+                    return `${item.wo};${item.matricula};${item.foto_url};${dataFormatada}`;
+                }).join("\n");
+
+                const csvFinal = "\ufeff" + cabecalho + linhas;
+                const blob = new Blob([csvFinal], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `Relatorio_Obras_${new Date().toLocaleDateString().replace(/\//g, '-')}.csv`;
+                a.click();
+            } catch (err) { alert("Erro: " + err.message); } finally {
+                btnExp.innerText = "📥 BAIXAR PLANILHA (CSV)";
+                btnExp.disabled = false;
+            }
+        };
+    </script>
+</body>
+
+</html>
